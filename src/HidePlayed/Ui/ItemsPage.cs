@@ -13,6 +13,7 @@ using IEditableObject = MediaBrowser.Model.GenericEdit.IEditableObject;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Plugins.UI;
 using MediaBrowser.Model.Plugins.UI.Views;
+using MediaBrowser.Model.Plugins.UI.Views.Enums;
 
 namespace HidePlayed.Ui
 {
@@ -112,16 +113,31 @@ namespace HidePlayed.Ui
             if (action == "refresh")
             {
                 editor.Reload(_plugin);
+                UIViewInfoChanged?.Invoke(this, new GenericEventArgs<IPluginUIView>(this));
+                return Task.FromResult<IPluginUIView>(this);
             }
-            else if (action == "restore")
+
+            string title;
+            string message;
+            if (action == "restore")
             {
-                editor.Status = _plugin.Host.Restore(userId, mediaId);
-                editor.Reload(_plugin);
+                title = "恢复结果";
+                message = _plugin.Host.Restore(userId, mediaId);
             }
             else if (action == "rehide")
             {
-                editor.Status = _plugin.Host.Rehide(userId, mediaId);
-                editor.Reload(_plugin);
+                title = "隐藏结果";
+                message = _plugin.Host.Rehide(userId, mediaId);
+            }
+            else
+            {
+                return Task.FromResult<IPluginUIView>(null);
+            }
+
+            editor.Reload(_plugin);
+            if (!string.IsNullOrEmpty(message))
+            {
+                return Task.FromResult<IPluginUIView>(new NoticeDialogView(_plugin.UiPluginId, title, message));
             }
 
             UIViewInfoChanged?.Invoke(this, new GenericEventArgs<IPluginUIView>(this));
@@ -193,9 +209,6 @@ namespace HidePlayed.Ui
 
         public override bool FeatureRequiresPremiere => false;
 
-        [DisplayName("状态")]
-        public string Status { get; set; } = string.Empty;
-
         public ButtonItem RefreshButton { get; set; } = new ButtonItem
         {
             Caption = "刷新",
@@ -232,9 +245,12 @@ namespace HidePlayed.Ui
                 });
             }
 
-            if (Items.Count == 0 && string.IsNullOrEmpty(Status))
+            if (Items.Count == 0)
             {
-                Status = "现在没有已隐藏或留在库里的电影和剧。";
+                Items.Add(new GenericListItem
+                {
+                    PrimaryText = "现在没有已隐藏或留在库里的电影和剧。"
+                });
             }
         }
 
@@ -263,5 +279,108 @@ namespace HidePlayed.Ui
             item.Button1 = button;
             return item;
         }
+    }
+
+    internal sealed class NoticeDialogView : IPluginDialogView, IPluginViewWithOptions
+    {
+        private IEditableObject _contentData;
+
+        public NoticeDialogView(string pluginId, string title, string message)
+        {
+            PluginId = pluginId;
+            _contentData = new NoticeEditor(title, message);
+            ViewOptions = new PluginViewOptions
+            {
+                DialogSize = DialogSize.AutoFit,
+                OKButtonCaption = "确定"
+            };
+        }
+
+        public event EventHandler<GenericEventArgs<IPluginUIView>> UIViewInfoChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public string Caption => ContentData.EditorTitle;
+
+        public string SubCaption => ContentData.EditorDescription;
+
+        public string PluginId { get; }
+
+        public IEditableObject ContentData
+        {
+            get => _contentData;
+            set => _contentData = value as NoticeEditor ?? _contentData;
+        }
+
+        public UserDto? User { get; set; }
+
+        public string? RedirectViewUrl { get; set; }
+
+        public bool ShowDialogFullScreen => false;
+
+        public bool AllowOk { get; set; } = true;
+
+        public bool AllowCancel { get; set; } = true;
+
+        public PluginViewOptions ViewOptions { get; }
+
+        public bool IsCommandAllowed(string commandKey)
+        {
+            return true;
+        }
+
+        public Task<IPluginUIView> RunCommand(string itemId, string commandId, string data)
+        {
+            return Task.FromResult<IPluginUIView>(null!);
+        }
+
+        public Task Cancel()
+        {
+            return Task.CompletedTask;
+        }
+
+        public void OnDialogResult(IPluginUIView dialogView, bool completedOk, object data)
+        {
+        }
+
+        public Task OnCancelCommand()
+        {
+            return Task.CompletedTask;
+        }
+
+        public Task OnOkCommand(string providerId, string commandId, string data)
+        {
+            return Task.CompletedTask;
+        }
+    }
+
+    internal sealed class NoticeEditor : EditableOptionsBase
+    {
+        private readonly string _title = "提示";
+
+        public NoticeEditor()
+        {
+        }
+
+        public NoticeEditor(string title, string message)
+        {
+            if (!string.IsNullOrEmpty(title))
+            {
+                _title = title;
+            }
+
+            Message = new LabelItem(message ?? string.Empty);
+        }
+
+        public override string EditorTitle => _title;
+
+        public override string EditorDescription => string.Empty;
+
+        public override bool FeatureRequiresPremiere => false;
+
+        [DisplayName("")]
+        public LabelItem Message { get; set; } = new LabelItem(string.Empty);
     }
 }
