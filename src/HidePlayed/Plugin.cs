@@ -50,8 +50,7 @@ namespace HidePlayed
                 {
                     _pages = new IPluginUIPageController[]
                     {
-                        new SettingsPageController(this),
-                        new ItemsPageController(this)
+                        new SettingsPageController(this)
                     };
                 }
 

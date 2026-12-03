@@ -18,7 +18,7 @@ using IEditableObject = MediaBrowser.Model.GenericEdit.IEditableObject;
 
 namespace HidePlayed.Ui
 {
-    internal sealed class SettingsPageController : IPluginUIPageController, IPluginPageSecurity
+    internal sealed class SettingsPageController : IPluginUIPageController, IPluginPageSecurity, IHasTabbedUIPages
     {
         private readonly Plugin _plugin;
 
@@ -32,9 +32,15 @@ namespace HidePlayed.Ui
                 EnableInMainMenu = true,
                 IsMainConfigPage = true
             };
+            TabPageControllers = new IPluginUIPageController[]
+            {
+                new ItemsPageController(plugin)
+            };
         }
 
         public PluginPageInfo PageInfo { get; }
+
+        public IReadOnlyList<IPluginUIPageController> TabPageControllers { get; }
 
         public Task Initialize(CancellationToken token)
         {

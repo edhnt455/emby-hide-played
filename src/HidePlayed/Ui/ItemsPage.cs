@@ -27,7 +27,7 @@ namespace HidePlayed.Ui
             {
                 Name = "hideplayed-items",
                 DisplayName = "已隐藏",
-                EnableInMainMenu = true,
+                EnableInMainMenu = false,
                 IsMainConfigPage = false
             };
         }
