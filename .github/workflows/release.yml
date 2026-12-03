@@ -45,7 +45,6 @@ jobs:
     permissions:
       contents: write
     env:
-      EMBY_SERVER_ROOT: ${{ runner.temp }}/emby-runtime-4.10.2.0/
       PLUGIN_VERSION: ${{ needs.check-version.outputs.version }}
       RELEASE_TAG: ${{ needs.check-version.outputs.tag }}
     steps:
@@ -72,6 +71,8 @@ jobs:
         run: dotnet test tests/HidePlayed.Rules.Tests/HidePlayed.Rules.Tests.csproj -c Release
 
       - name: Build plugin (Release)
+        env:
+          EMBY_SERVER_ROOT: ${{ runner.temp }}/emby-runtime-4.10.2.0/
         run: dotnet build src/HidePlayed/HidePlayed.csproj -c Release -p:Version="${PLUGIN_VERSION}"
 
       - name: Verify build outputs
