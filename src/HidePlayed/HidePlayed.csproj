@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>HidePlayed</AssemblyName>
+    <RootNamespace>HidePlayed</RootNamespace>
+    <EmbyServerRoot Condition="'$(EmbyServerRoot)' == ''">$(EMBY_SERVER_ROOT)</EmbyServerRoot>
+    <EmbyServerRoot Condition="'$(EmbyServerRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\StrmAssistant\artifacts\emby-runtime-4.10.2.0\</EmbyServerRoot>
+    <EmbyServerRoot>$([MSBuild]::EnsureTrailingSlash('$(EmbyServerRoot)'))</EmbyServerRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\HidePlayed.Rules\*.cs" Link="Rules\%(Filename)%(Extension)" />
+    <PackageReference Include="Lib.Harmony" Version="2.3.3" GeneratePathProperty="true" PrivateAssets="all" />
+    <Reference Include="Emby.Web.GenericEdit" HintPath="$(EmbyServerRoot)Emby.Web.GenericEdit.dll" Private="false" />
+    <Reference Include="MediaBrowser.Common" HintPath="$(EmbyServerRoot)MediaBrowser.Common.dll" Private="false" />
+    <Reference Include="MediaBrowser.Controller" HintPath="$(EmbyServerRoot)MediaBrowser.Controller.dll" Private="false" />
+    <Reference Include="MediaBrowser.Model" HintPath="$(EmbyServerRoot)MediaBrowser.Model.dll" Private="false" />
+    <Reference Include="NfoMetadata" HintPath="$(EmbyServerRoot)plugins\NfoMetadata.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(PkgLib_Harmony)\lib\net6.0\0Harmony.dll" LogicalName="HidePlayed.Dependencies.0Harmony.dll" />
+  </ItemGroup>
+
+  <Target Name="CheckEmbyRuntime" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(EmbyServerRoot)MediaBrowser.Controller.dll')"
+           Text="找不到 Emby 4.10 运行库：$(EmbyServerRoot)。请设置 EMBY_SERVER_ROOT。" />
+  </Target>
+
+  <Target Name="ZipPlugin" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <PluginDir>$(OutputPath)plugin\</PluginDir>
+    </PropertyGroup>
+    <RemoveDir Directories="$(PluginDir)" />
+    <MakeDir Directories="$(PluginDir)" />
+    <Copy SourceFiles="$(OutputPath)HidePlayed.dll" DestinationFolder="$(PluginDir)" />
+    <ZipDirectory SourceDirectory="$(PluginDir)" DestinationFile="$(OutputPath)HidePlayed-$(Version).zip" Overwrite="true" />
+  </Target>
+</Project>

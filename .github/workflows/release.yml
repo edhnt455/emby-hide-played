@@ -1,0 +1,110 @@
+name: Check Version & Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: Force build and publish release for current VERSION
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check VERSION change
+        id: check
+        env:
+          GITHUB_BEFORE: ${{ github.event.before }}
+          FORCE_RELEASE: ${{ inputs.force_release || 'false' }}
+        run: python3 .github/scripts/check-version.py
+
+  release:
+    needs: check-version
+    if: needs.check-version.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      EMBY_SERVER_ROOT: ${{ runner.temp }}/emby-runtime-4.10.2.0/
+      PLUGIN_VERSION: ${{ needs.check-version.outputs.version }}
+      RELEASE_TAG: ${{ needs.check-version.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Cache Emby 4.10.2.0 runtime
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/emby-runtime-4.10.2.0
+          key: emby-runtime-4.10.2.0-v1
+
+      - name: Fetch Emby 4.10.2.0 runtime
+        run: python3 .github/scripts/fetch-emby-runtime.py "${{ runner.temp }}/emby-runtime-4.10.2.0"
+
+      - name: Run unit tests
+        run: dotnet test tests/HidePlayed.Rules.Tests/HidePlayed.Rules.Tests.csproj -c Release
+
+      - name: Build plugin (Release)
+        run: dotnet build src/HidePlayed/HidePlayed.csproj -c Release -p:Version="${PLUGIN_VERSION}"
+
+      - name: Verify build outputs
+        run: |
+          dll="src/HidePlayed/bin/Release/netstandard2.1/HidePlayed.dll"
+          zip="src/HidePlayed/bin/Release/netstandard2.1/HidePlayed-${PLUGIN_VERSION}.zip"
+          test -f "$dll"
+          test -f "$zip"
+          python3 -m zipfile -l "$zip" | grep -Fq "HidePlayed.dll"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_RELEASE: ${{ inputs.force_release || 'false' }}
+        run: |
+          dll="src/HidePlayed/bin/Release/netstandard2.1/HidePlayed.dll"
+          zip="src/HidePlayed/bin/Release/netstandard2.1/HidePlayed-${PLUGIN_VERSION}.zip"
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${FORCE_RELEASE}" = "true" ]; then
+              gh release upload "${RELEASE_TAG}" "$dll" "$zip" --clobber
+            else
+              echo "Release ${RELEASE_TAG} already exists." >&2
+              exit 1
+            fi
+          else
+            if git rev-parse -q --verify "refs/tags/${RELEASE_TAG}" >/dev/null; then
+              tag_commit="$(git rev-list -n 1 "${RELEASE_TAG}")"
+              if [ "$tag_commit" != "${GITHUB_SHA}" ]; then
+                echo "Tag ${RELEASE_TAG} already exists at ${tag_commit}, expected ${GITHUB_SHA}." >&2
+                exit 1
+              fi
+              gh release create "${RELEASE_TAG}" "$dll" "$zip" --title "${RELEASE_TAG}" --generate-notes
+            else
+              gh release create "${RELEASE_TAG}" "$dll" "$zip" --title "${RELEASE_TAG}" --generate-notes --target "${GITHUB_SHA}"
+            fi
+          fi

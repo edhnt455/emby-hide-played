@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HidePlayed.Rules/HidePlayed.Rules.csproj" />
+    <Project Path="src/HidePlayed/HidePlayed.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HidePlayed.Rules.Tests/HidePlayed.Rules.Tests.csproj" />
+  </Folder>
+</Solution>
