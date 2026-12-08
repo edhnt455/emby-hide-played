@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Emby.Web.GenericEdit;
 using Emby.Web.GenericEdit.Common;
+using Emby.Web.GenericEdit.Elements;
 using HidePlayed.Host;
 using HidePlayed.Rules;
 using MediaBrowser.Model.Attributes;
@@ -29,6 +30,7 @@ namespace HidePlayed.Ui
             {
                 Name = "hideplayed",
                 DisplayName = "已看完隐藏",
+                MenuIcon = nameof(IconNames.visibility_off),
                 EnableInMainMenu = true,
                 IsMainConfigPage = true
             };
